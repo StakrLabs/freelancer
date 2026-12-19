@@ -325,6 +325,7 @@ function footerBtns(){
     h('button',{class:'btn s',onclick:exportCsv},'Export CSV'),
     h('button',{class:'btn s','data-tour':'backup',onclick:backupJson},'Backup'),
     h('button',{class:'btn s',onclick:restoreFile},'Restore / import'),
+    isStandalone()?null:h('button',{class:'btn s',onclick:installApp},'Install app'),
     h('button',{class:'btn s',onclick:startTour},'Show tips'));
 }
 
@@ -605,15 +606,25 @@ if(hashDepth()){try{history.replaceState(null,'',location.href.split('#')[0]);}c
 const TOUR_KEY='freelancer-tour-seen';
 let tour={on:false,i:0,steps:[]};
 function isStandalone(){try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}catch(e){return false;}}
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(tour.on)tourDraw(false);});
+window.addEventListener('appinstalled',()=>{deferredInstall=null;if(tour.on)tourDraw(false);});
+function installHint(){
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  return ios?'On iPhone: tap the Share button, then Add to Home Screen.':'In Chrome, open the \u22ee menu and choose Install app (or Add to Home screen).';
+}
+function installApp(){
+  if(deferredInstall){const d=deferredInstall;deferredInstall=null;d.prompt();d.userChoice&&d.userChoice.finally(()=>{if(tour.on)tourDraw(false);render();});return;}
+  alert(installHint());
+}
 const TOUR=[
-  {title:'Here\u2019s a quick tour',start:true},
+  {title:'Welcome to Freelancer',start:true,text:'Your shifts, pay and workplaces are saved only on this device, in this browser. Nothing is uploaded and there is no account. Tap Backup now and then to keep a copy. Clearing this browser\u2019s site data, or using another phone or browser, starts you with an empty app.'},
   {sel:'[data-tour="places"]',title:'Start with your workplaces',text:'Tap here to add each place you work, with its own colour and your usual hourly rate. You can set your currency here too.'},
   {sel:'.fab',title:'Add a shift',text:'Tap here to add a shift. Enter the start and end times, any unpaid break, and hourly or flat-fee pay. Tick Already paid once the money comes in.'},
   {sel:'.cal',title:'Your calendar',text:'Each shift shows in its workplace colour. Tap any day to see its shifts, or to edit or delete one. Delete asks for a second tap, so nothing goes by accident.'},
   {sel:'.sum > div:nth-child(2)',title:'Earned so far is clickable',text:'Tap Earned so far, or any box in this row, to see a breakdown by workplace: each shift, the expected pay for the month and what\u2019s still unpaid.'},
   {sel:'.hdr .nav',title:'Change month',text:'Use the arrows to move between months, and Today to jump back to this month.'},
   {sel:'[data-tour="backup"]',title:'Keep a backup',text:'Your shifts are saved only on this phone. Tap Backup now and then to save a copy. Restore brings it back on a new phone, and can also import a CSV file.'},
-  {title:'Add it to your home screen',text:'In Chrome, open the \u22ee menu and choose Add to Home screen or Install app. Freelancer then opens like any other app, even offline.',skip:isStandalone},
   {title:'You\u2019re all set',text:'Start by adding your first workplace. You can see these tips again any time with Show tips at the bottom of the screen.'}
 ];
 function tourSeen(){try{localStorage.setItem(TOUR_KEY,'1');}catch(e){}}
@@ -639,6 +650,8 @@ function tourDraw(scroll){
     s.start?null:h('div',{class:'tour-step'},tour.i+' of '+(tour.steps.length-1)),
     h('h3',{},s.title),
     s.text?h('p',{},s.text):null,
+    s.start&&!isStandalone()?h('button',{class:'btn s p',style:'width:100%;margin-bottom:10px',onclick:installApp},'Install app'):null,
+    s.start&&!isStandalone()&&!deferredInstall?h('p',{style:'font-size:13px;color:var(--mute);margin:-2px 0 10px'},installHint()):null,
     h('div',{class:'tour-btns',style:s.start?'margin-top:10px':''},
       last?null:h('button',{class:'tour-skip',onclick:endTour},s.start?'Skip':'Skip tour'),
       h('span',{class:'grow'}),
